@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Giovanni's Room — Letter Challenge</title>
+<style>
+:root{color-scheme:dark;--bg:#10131d;--panel:#1a2030;--panel2:#222b3e;--text:#f4f5fa;--muted:#aab3c5;--accent:#9b8cff;--border:#39445b}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at top,#252442 0,#10131d 55%);color:var(--text);font:16px/1.5 system-ui,-apple-system,Segoe UI,sans-serif;padding:28px 16px}
+main{max-width:760px;margin:auto}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:20px}
+.kicker{font-size:.76rem;letter-spacing:.16em;color:var(--muted);font-weight:750}.title{font-size:clamp(1.7rem,5vw,2.5rem);line-height:1.1;margin:.25rem 0;font-weight:850}.pill{background:var(--panel2);border:1px solid var(--border);padding:8px 13px;border-radius:999px;font-size:.9rem}
+.card{background:linear-gradient(145deg,#1d2435,#171d2b);border:1px solid var(--border);border-radius:18px;padding:22px;margin:16px 0;box-shadow:0 12px 35px #0003}
+.center{text-align:center}.muted{color:var(--muted)}.word{display:flex;justify-content:center;flex-wrap:wrap;gap:7px;margin:22px 0 12px}.tile{width:clamp(27px,6vw,43px);height:58px;border-bottom:3px solid #d6d9e5;display:grid;place-items:center;font-size:clamp(1.25rem,4vw,1.8rem);font-weight:850;color:var(--accent);background:#ffffff08;border-radius:6px 6px 0 0;cursor:pointer}.tile.blank{cursor:default}.space{width:12px}.apostrophe{width:13px;border:0;background:none;color:var(--text)}
+.keyboard{display:grid;grid-template-columns:repeat(7,1fr);gap:9px;margin-top:12px}.key{padding:12px 4px;border:1px solid var(--border);border-radius:10px;background:var(--panel2);color:var(--text);font-size:1rem;font-weight:800;cursor:pointer}.key:hover:not(:disabled){border-color:var(--accent);background:#343052}.key:disabled{opacity:.3;cursor:default}
+.row{display:flex;gap:9px;align-items:center;flex-wrap:wrap}.row>*{min-width:0}.row select{width:100px}.row input{flex:1;min-width:180px}
+input,select{background:#101624;color:var(--text);border:1px solid var(--border);border-radius:9px;padding:11px;font:inherit}button{font:inherit}.btn{border:0;border-radius:10px;padding:11px 16px;background:var(--accent);color:#17132c;font-weight:800;cursor:pointer}.btn.secondary{background:var(--panel2);border:1px solid var(--border);color:var(--text)}.btn:hover{filter:brightness(1.1)}
+.status{min-height:28px;margin-top:10px}.small{font-size:.9rem}.saved{display:flex;justify-content:space-between;gap:12px;align-items:center;border-top:1px solid var(--border);padding:9px 0}.saved a{color:#c5bcff;overflow-wrap:anywhere}.saved button{background:none;border:0;color:#ffb2b2;text-decoration:underline;cursor:pointer}.hidden{display:none}
+footer{text-align:center;color:var(--muted);font-size:.82rem;margin:24px 0}
+@media(max-width:440px){.card{padding:16px}.keyboard{gap:6px}.key{padding:10px 2px}}
+</style>
+</head>
+<body>
+<main>
+ <header class="top">
+  <div><div class="kicker">HANGMAN CHALLENGE</div><h1 class="title">Giovanni's Room</h1><div class="muted small">Guess the title. Unlock the videos.</div></div>
+  <div class="pill">Mistakes: <strong id="mistakes">0 / 6</strong></div>
+ </header>
+ <section class="card center">
+  <div class="kicker">GUESS THE TITLE</div>
+  <div id="word" class="word" aria-label="Hidden title"></div>
+  <div id="status" class="status muted" aria-live="polite">Choose a letter to get started!</div>
+ </section>
+ <section class="card">
+  <div class="row" style="justify-content:space-between"><strong>Choose a letter</strong><span id="remaining" class="muted small">26 letters remaining</span></div>
+  <div id="keyboard" class="keyboard"></div>
+ </section>
+ <section class="card">
+  <h2 style="font-size:1.15rem;margin:0 0 5px">Add your video links</h2>
+  <p class="muted small" style="margin:0 0 14px">Choose a letter and paste the link to its video. When that letter is revealed, click it in the title to open the video. Links are saved in this browser on this device.</p>
+  <div class="row">
+   <select id="linkletter" aria-label="Choose letter"></select>
+   <input id="videourl" type="url" placeholder="Paste your video URL here">
+   <button id="saveLink" class="btn">Save link</button>
+  </div>
+  <div id="linkstatus" class="muted small" style="margin-top:10px" aria-live="polite">No new link saved yet.</div>
+  <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px">
+   <button id="showLinks" class="btn secondary">Manage saved links</button>
+   <button id="restart" class="btn secondary">Restart game</button>
+  </div>
+  <div id="linkmanager" class="hidden" style="margin-top:14px">
+   <strong class="small">Saved video links</strong><div id="savedlinks" class="small"></div>
+  </div>
+ </section>
+ <footer>Giovanni's Room • Letter Challenge</footer>
+</main>
+<script>
+(()=>{
+const phrase="GIOVANNI'S ROOM", letters="ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
+let guessed=new Set(),mistakes=0,links={};
+try{links=JSON.parse(localStorage.getItem("giovannisRoomVideoLinks")||"{}")||{}}catch(e){links={}}
+const $=id=>document.getElementById(id);
+letters.forEach(c=>{const o=document.createElement("option");o.value=c;o.textContent=c;$("linkletter").append(o)});
+function won(){return [...phrase].filter(c=>letters.includes(c)).every(c=>guessed.has(c))}
+function render(){
+ $("word").innerHTML="";
+ [...phrase].forEach(c=>{
+  if(c===" "){const s=document.createElement("span");s.className="space";$("word").append(s);return}
+  const b=document.createElement("button");b.className="tile"+(guessed.has(c)?"":" blank");b.textContent=guessed.has(c)?c:"";b.setAttribute("aria-label",guessed.has(c)?c:"Hidden letter");
+  if(c==="'"){b.classList.add("apostrophe");b.textContent=c;b.disabled=true}
+  else if(guessed.has(c)){b.title=links[c]?"Open video for "+c:"Add a video link for "+c;b.onclick=()=>{if(links[c])window.open(links[c],"_blank","noopener,noreferrer");else{$("linkletter").value=c;$("videourl").focus();$("linkstatus").textContent="Add a video link for "+c+" above."}}}
+  else b.disabled=true;
+  $("word").append(b);
+ });
+ $("keyboard").innerHTML="";
+ letters.forEach(c=>{const b=document.createElement("button");b.className="key";b.textContent=c;b.disabled=guessed.has(c)||mistakes>=6||won();b.onclick=()=>guess(c);$("keyboard").append(b)});
+ $("mistakes").textContent=mistakes+" / 6";$("remaining").textContent=(26-guessed.size)+" letters remaining";
+ $("status").textContent=won()?"🎉 You solved Giovanni's Room! Click revealed letters to watch your videos.":mistakes>=6?"Game over! Press Restart to try again.":"Guess a letter to reveal it. Click revealed letters to open videos.";
+}
+function guess(c){if(guessed.has(c)||mistakes>=6||won())return;guessed.add(c);if(!phrase.includes(c))mistakes++;render()}
+function save(){localStorage.setItem("giovannisRoomVideoLinks",JSON.stringify(links))}
+function manager(){
+ const box=$("savedlinks");box.innerHTML="";const entries=Object.entries(links);
+ if(!entries.length){box.textContent="No video links saved yet.";return}
+ entries.forEach(([c,url])=>{const row=document.createElement("div");row.className="saved";const a=document.createElement("a");a.href=url;a.target="_blank";a.rel="noopener noreferrer";a.textContent=c+" — "+url;const del=document.createElement("button");del.textContent="Remove";del.onclick=()=>{delete links[c];save();manager()};row.append(a,del);box.append(row)});
+}
+$("saveLink").onclick=()=>{
+ const c=$("linkletter").value,url=$("videourl").value.trim();
+ try{const u=new URL(url);if(!["http:","https:"].includes(u.protocol))throw Error();links[c]=url;save();$("videourl").value="";$("linkstatus").textContent="Video link saved for "+c+".";manager()}
+ catch(e){$("linkstatus").textContent="Please paste a valid link beginning with https:// or http://."}
+};
+$("showLinks").onclick=()=>{$("linkmanager").classList.toggle("hidden");manager()};
+$("restart").onclick=()=>{guessed.clear();mistakes=0;render()};
+render();manager();
+})();
+</script>
+</body>
+</html>
